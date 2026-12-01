@@ -4,14 +4,14 @@ const listeners = new Set<OnResizeCallback>()
 
 let cleanupWindowResizeHandler: VoidFunction | undefined
 
+const getWindowSize = () => ({
+  width: window.innerWidth,
+  height: window.innerHeight,
+})
+
 const createResizeHandler = () => {
   const handleResize = () => {
-    listeners.forEach(callback =>
-      callback({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      })
-    )
+    listeners.forEach(callback => callback(getWindowSize()))
   }
 
   window.addEventListener('resize', handleResize)
@@ -27,6 +27,8 @@ export const resizeWindow = (callback: OnResizeCallback) => {
   if (!cleanupWindowResizeHandler) {
     cleanupWindowResizeHandler = createResizeHandler()
   }
+
+  callback(getWindowSize())
 
   return () => {
     listeners.delete(callback)

@@ -23,6 +23,19 @@ describe('useResize', () => {
     expect(values.height.get()).toBe(0)
   })
 
+  it('reports the window size without waiting for a resize event', async () => {
+    let values: any
+    const Comp = () => {
+      values = useResize({})
+      return null
+    }
+    await render(<Comp />)
+    await advanceUntilIdle()
+
+    expect(values.width.get()).toBe(window.innerWidth)
+    expect(values.height.get()).toBe(window.innerHeight)
+  })
+
   it('stops its springs on unmount', async () => {
     let values: any
     const Comp = () => {
