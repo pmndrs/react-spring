@@ -4,23 +4,31 @@ import { render } from 'vitest-browser-react'
 import { SpringValue } from '../SpringValue'
 import { useResize } from './useResize'
 
-// `useResize` reports size via `ResizeObserver`, whose callbacks fire on the
-// browser's own schedule (real timers) and so cannot be driven deterministically
-// alongside mock-raf spring stepping. These tests therefore lock the public
-// contract that is deterministic: the returned shape and clean teardown.
+// With a container, `useResize` reports size via `ResizeObserver`, whose
+// callbacks fire on the browser's own schedule (real timers) and so cannot be
+// driven deterministically alongside mock-raf spring stepping. Without one it
+// measures the window, which these tests can stub.
 describe('useResize', () => {
-  it('returns width and height spring values initialised to 0', async () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('returns width and height springs set to the window size on mount', async () => {
+    vi.stubGlobal('innerWidth', 320)
+    vi.stubGlobal('innerHeight', 480)
+
     let values: any
     const Comp = () => {
       values = useResize({})
       return null
     }
     await render(<Comp />)
+    await global.advance()
 
     expect(values.width).toBeInstanceOf(SpringValue)
     expect(values.height).toBeInstanceOf(SpringValue)
-    expect(values.width.get()).toBe(0)
-    expect(values.height.get()).toBe(0)
+    expect(values.width.get()).toBe(320)
+    expect(values.height.get()).toBe(480)
   })
 
   it('stops its springs on unmount', async () => {
