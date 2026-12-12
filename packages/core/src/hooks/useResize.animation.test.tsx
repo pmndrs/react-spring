@@ -10,12 +10,16 @@ describe('useResize animations', () => {
     vi.unstubAllGlobals()
   })
 
-  const mount = async (immediate = false) => {
+  const mount = async (immediate = false, width = 0, height = 0) => {
+    vi.stubGlobal('innerWidth', width)
+    vi.stubGlobal('innerHeight', height)
     function Component() {
       values = useResize({ immediate, config: { duration: 100 } })
       return null
     }
-    return render(<Component />)
+    const screen = await render(<Component />)
+    await global.advance()
+    return screen
   }
 
   const measure = async (width: number, height: number) => {
@@ -28,8 +32,7 @@ describe('useResize animations', () => {
   }
 
   it('sets the first measured size immediately', async () => {
-    await mount()
-    await measure(100, 200)
+    await mount(false, 100, 200)
 
     expect(values.width.get()).toBe(100)
     expect(values.height.get()).toBe(200)
@@ -39,7 +42,6 @@ describe('useResize animations', () => {
 
   it('animates after an initial zero-size measurement', async () => {
     await mount()
-    await measure(0, 0)
     await measure(100, 200)
     await global.advanceByTime(50)
 
@@ -53,8 +55,7 @@ describe('useResize animations', () => {
   })
 
   it('animates when expanding again after collapsing to zero', async () => {
-    await mount()
-    await measure(100, 200)
+    await mount(false, 100, 200)
     await measure(0, 0)
     await global.advanceUntilIdle()
     expect(values.width.get()).toBe(0)
@@ -69,8 +70,7 @@ describe('useResize animations', () => {
   })
 
   it('animates width changes while height remains zero', async () => {
-    await mount()
-    await measure(100, 0)
+    await mount(false, 100, 0)
     await measure(200, 0)
     await global.advanceByTime(50)
 
