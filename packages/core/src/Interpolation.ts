@@ -142,10 +142,15 @@ export class Interpolation<
         this._start()
       }
     }
-    // Once all parents are idle, the `advance` method runs one more time,
-    // so we should avoid updating the `idle` status here.
+    // Once the last parent goes idle, recompute and become idle right away,
+    // so observers of this `idle` (and a parent's `onRest`, which fires right
+    // after it) see the final value. The frameloop then skips it, since it is
+    // idle.
     else if (event.type == 'idle') {
       this._active.delete(event.parent)
+      if (!this.idle && checkIdle(this._active)) {
+        this.advance()
+      }
     }
     // Ensure our priority is greater than all parents, which means
     // our value won't be updated until our parents have updated.

@@ -110,6 +110,11 @@ class PropsObserver {
     if (event.type == 'change') {
       raf.write(this.update)
     }
+    // A spring emits `idle` just before it fires `onRest`. Apply the pending
+    // write now so `onRest` sees the final value, not the previous frame's.
+    else if (event.type == 'idle') {
+      this.update()
+    }
   }
 }
 

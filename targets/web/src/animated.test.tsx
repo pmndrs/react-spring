@@ -8,7 +8,7 @@ import {
   callFluidObservers,
   getFluidObservers,
 } from '@react-spring/shared'
-import { SpringValue, Animatable } from '@react-spring/core'
+import { SpringValue, Animatable, useSpring } from '@react-spring/core'
 
 import { a } from './index'
 
@@ -387,6 +387,109 @@ describe('animated component lifecycle', () => {
     // Unmounting must detach that observer so the spring can be collected.
     unmount()
     expect(getFluidObservers(opacity)?.size ?? 0).toBe(0)
+  })
+})
+
+describe('animated component onRest', () => {
+  // `onRest` runs inside the frame that settles the spring, so the node must
+  // already hold the final value by then, not the previous frame's.
+  const stepUntil = (done: () => boolean) => {
+    for (let i = 0; i < 1000 && !done(); i++) mockRaf.step()
+    expect(done()).toBe(true)
+  }
+
+  it('sees the final value of a style key', async () => {
+    const ref = React.createRef<HTMLDivElement>()
+    const seen: string[] = []
+    function Component() {
+      const styles = useSpring({
+        from: { top: 0 },
+        to: { top: 100 },
+        onRest: () => seen.push(ref.current!.style.top),
+      })
+      return <a.div ref={ref} style={styles} />
+    }
+    await render(<Component />)
+    stepUntil(() => seen.length > 0)
+    expect(seen).toEqual(['100px'])
+  })
+
+  it('sees the final value of an interpolated style key', async () => {
+    const ref = React.createRef<HTMLDivElement>()
+    const seen: string[] = []
+    function Component() {
+      const { x } = useSpring({
+        from: { x: 0 },
+        to: { x: 100 },
+        onRest: () => seen.push(ref.current!.style.transform),
+      })
+      return (
+        <a.div
+          ref={ref}
+          style={{ transform: x.to(v => `translateX(${v}px)`) }}
+        />
+      )
+    }
+    await render(<Component />)
+    stepUntil(() => seen.length > 0)
+    expect(seen).toEqual(['translateX(100px)'])
+  })
+
+  it('sees the final value of every animated key', async () => {
+    const ref = React.createRef<HTMLDivElement>()
+    const seen: string[][] = []
+    function Component() {
+      const styles = useSpring({
+        from: { top: 0, left: 0 },
+        to: { top: 100, left: 50 },
+        onRest: () => {
+          const { style } = ref.current!
+          seen.push([style.top, style.left])
+        },
+      })
+      return <a.div ref={ref} style={styles} />
+    }
+    await render(<Component />)
+    stepUntil(() => seen.length > 0)
+    expect(seen).toEqual([['100px', '50px']])
+  })
+
+  it('sees the final value of an interpolated key in a keyed onRest', async () => {
+    const ref = React.createRef<HTMLDivElement>()
+    const seen: string[] = []
+    function Component() {
+      const { x } = useSpring({
+        from: { x: 0 },
+        to: { x: 100 },
+        onRest: {
+          // The keyed handler can fire before the ref attaches.
+          x: () => ref.current && seen.push(ref.current.style.transform),
+        },
+      })
+      return (
+        <a.div
+          ref={ref}
+          style={{ transform: x.to(v => `translateX(${v}px)`) }}
+        />
+      )
+    }
+    await render(<Component />)
+    stepUntil(() => seen.length > 0)
+    expect(seen).toEqual(['translateX(100px)'])
+  })
+
+  it('sees the final value of an interpolated key in SpringValue.start', async () => {
+    const ref = React.createRef<HTMLDivElement>()
+    const seen: string[] = []
+    const x = new SpringValue(0)
+    await render(
+      <a.div ref={ref} style={{ transform: x.to(v => `translateX(${v}px)`) }} />
+    )
+    x.start(100, {
+      onRest: () => seen.push(ref.current!.style.transform),
+    })
+    stepUntil(() => seen.length > 0)
+    expect(seen).toEqual(['translateX(100px)'])
   })
 })
 
