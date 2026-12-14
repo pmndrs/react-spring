@@ -88,6 +88,25 @@ describe('Interpolation', () => {
     })
   })
 
+  describe('when its last input goes idle', () => {
+    it('holds the final value for its idle observers and the input onRest', async () => {
+      const source = new SpringValue(0)
+      const interp = to(source, (n: number) => n * 2)
+      const seen: number[] = []
+      addFluidObserver(interp, event => {
+        if (event.type == 'idle') seen.push(interp.get())
+      })
+
+      // A spring fires `onRest` right after it emits `idle`.
+      const restValues: number[] = []
+      source.start(10, { onRest: () => restValues.push(interp.get()) })
+      await global.advanceUntilIdle()
+
+      expect(seen).toEqual([20])
+      expect(restValues).toEqual([20])
+    })
+  })
+
   describe('when all inputs are paused', () => {
     it('leaves the frameloop', () => {
       const a = new SpringValue({ from: 0, to: 1 })
@@ -123,6 +142,25 @@ describe('Interpolation', () => {
       // Expect interpolation to be paused.
       calc.mockClear()
       global.mockRaf.step()
+      expect(calc).not.toBeCalled()
+    })
+
+    it('does not recompute when a paused input stops', () => {
+      const a = new SpringValue({ from: 0, to: 1 })
+      global.mockRaf.step()
+
+      const calc = vi.fn((a: number) => a)
+      const c = to([a], calc)
+      addFluidObserver(c, () => {})
+
+      a.pause()
+      global.mockRaf.step()
+      expect(c.idle).toBeTruthy()
+
+      // Stopping the paused input emits `idle`, which the interpolation
+      // already left the frameloop for.
+      calc.mockClear()
+      a.stop()
       expect(calc).not.toBeCalled()
     })
   })
