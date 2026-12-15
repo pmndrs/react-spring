@@ -42,8 +42,8 @@ export const createStringInterpolator = (
 ) => {
   if (!namedColorRegex)
     namedColorRegex = G.colors
-      ? // match color names, ignore partial matches
-        new RegExp(`(${Object.keys(G.colors).join('|')})(?!\\w)`, 'g')
+      ? // match color names in any case, ignore partial matches
+        new RegExp(`(${Object.keys(G.colors).join('|')})(?!\\w)`, 'gi')
       : // never match
         /^\b$/
 

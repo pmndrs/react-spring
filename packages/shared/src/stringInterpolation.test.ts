@@ -41,3 +41,22 @@ it('parses a standalone negative decimal without an integer part', () => {
   expect(interpolate(0.5)).toBe('translateY(4.75px)')
   expect(interpolate(1)).toBe('translateY(10px)')
 })
+
+// CSS color keywords are case-insensitive, so `White` and `Red` are colors too
+it('interpolates color names written in any case', () => {
+  const interpolate = createStringInterpolator({
+    range: [0, 1],
+    output: ['White', 'black'],
+  })
+
+  expect(interpolate(0)).toBe('rgba(255, 255, 255, 1)')
+  expect(interpolate(0.5)).toBe('rgba(128, 128, 128, 1)')
+  expect(interpolate(1)).toBe('rgba(0, 0, 0, 1)')
+
+  const shadow = createStringInterpolator({
+    range: [0, 1],
+    output: ['0 0 4px Red', '0 0 8px BLUE'],
+  })
+
+  expect(shadow(0.5)).toBe('0 0 6px rgba(128, 0, 128, 1)')
+})

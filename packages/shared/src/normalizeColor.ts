@@ -48,8 +48,10 @@ export function normalizeColor(color: number | string) {
   if ((match = matchers.hex6.exec(color)))
     return parseInt(match[1] + 'ff', 16) >>> 0
 
-  if (G.colors && G.colors[color] !== undefined) {
-    return G.colors[color]
+  // CSS color keywords are case-insensitive, so `Red` is `red`
+  const name = color.toLowerCase()
+  if (G.colors && G.colors[name] !== undefined) {
+    return G.colors[name]
   }
 
   if ((match = matchers.rgb.exec(color))) {
