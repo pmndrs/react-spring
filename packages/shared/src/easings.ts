@@ -97,9 +97,9 @@ export const easings: EasingDictionary = {
   easeOutQuint: x => 1 - Math.pow(1 - x, 5),
   easeInOutQuint: x =>
     x < 0.5 ? 16 * x * x * x * x * x : 1 - Math.pow(-2 * x + 2, 5) / 2,
-  easeInSine: x => 1 - Math.cos((x * Math.PI) / 2),
+  easeInSine: x => (x === 1 ? 1 : 1 - Math.cos((x * Math.PI) / 2)),
   easeOutSine: x => Math.sin((x * Math.PI) / 2),
-  easeInOutSine: x => -(Math.cos(Math.PI * x) - 1) / 2,
+  easeInOutSine: x => (1 - Math.cos(Math.PI * x)) / 2,
   easeInExpo: x => (x === 0 ? 0 : Math.pow(2, 10 * x - 10)),
   easeOutExpo: x => (x === 1 ? 1 : 1 - Math.pow(2, -10 * x)),
   easeInOutExpo: x =>
@@ -116,12 +116,15 @@ export const easings: EasingDictionary = {
     x < 0.5
       ? (1 - Math.sqrt(1 - Math.pow(2 * x, 2))) / 2
       : (Math.sqrt(1 - Math.pow(-2 * x + 2, 2)) + 1) / 2,
-  easeInBack: x => c3 * x * x * x - c1 * x * x,
-  easeOutBack: x => 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2),
+  easeInBack: x => (x === 1 ? 1 : c3 * x * x * x - c1 * x * x),
+  easeOutBack: x =>
+    x === 0 ? 0 : 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2),
   easeInOutBack: x =>
-    x < 0.5
-      ? (Math.pow(2 * x, 2) * ((c2 + 1) * 2 * x - c2)) / 2
-      : (Math.pow(2 * x - 2, 2) * ((c2 + 1) * (x * 2 - 2) + c2) + 2) / 2,
+    x === 0
+      ? 0
+      : x < 0.5
+        ? (Math.pow(2 * x, 2) * ((c2 + 1) * 2 * x - c2)) / 2
+        : (Math.pow(2 * x - 2, 2) * ((c2 + 1) * (x * 2 - 2) + c2) + 2) / 2,
   easeInElastic: x =>
     x === 0
       ? 0
