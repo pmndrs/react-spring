@@ -53,7 +53,7 @@ const ref = useRef()
 
 #### `ref.current.scrollTo`
 
-A function for click-to-scroll. It takes one paramater: the number of the page to scroll to. Pages are zero-indexed, so `scrollTo(0)` will scroll to the first page, `scrollTo(1)` to the second, etc.
+A function for click-to-scroll. It takes one parameter: the number of the page to scroll to. Pages are zero-indexed, so `scrollTo(0)` will scroll to the first page, `scrollTo(1)` to the second, etc.
 
 #### `ref.current.container`
 

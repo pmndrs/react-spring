@@ -152,7 +152,7 @@ the `SpringValue` class extends `FrameValue` and implements it's own `advance` m
 ## Fluids
 
 Fluids is a small glue layer for observable events. It allows parent nodes send events to their children creating an event-driven system. Therefore,
-when a `FluidObserver` has an event observered, it can perform an action. In the case of `SpringValue`, the `_start` function is called, thus animating
+when a `FluidObserver` has an event observed, it can perform an action. In the case of `SpringValue`, the `_start` function is called, thus animating
 the `SpringValue`'s value, which in turn animates the `animated` node you're passing this value too.
 
 Fluids are used all over this library, in the case of our `animated` HOC, we use Fluids to schedule animated updates with our `rafz` package.
@@ -165,4 +165,4 @@ You've probably learnt _alot_ about how the internals of `react-spring` works! B
 
 - How the `useSpring` hook works under the hood
 - What is a `Controller` & `SpringValue`
-- How we have an event-driven system embeded in the library!
+- How we have an event-driven system embedded in the library!
