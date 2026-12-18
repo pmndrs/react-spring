@@ -365,6 +365,87 @@ describe('useTransition', () => {
     expect(rendered).toEqual([1])
   })
 
+  it('keeps a panel mounted when it reopens during an exitBeforeEnter leave', async () => {
+    let opacity!: SpringValue<number>
+    function Panel({ open }: { open: boolean }) {
+      const transition = useTransition(open, {
+        from: { opacity: 0 },
+        enter: { opacity: 1 },
+        leave: { opacity: 0 },
+        exitBeforeEnter: true,
+      })
+      return transition((style, visible, state) => {
+        if (!visible) return null
+        opacity = style.opacity
+        return <div data-testid="panel" data-phase={state.phase} />
+      })
+    }
+
+    const screen = await render(<Panel open />)
+    await global.advanceUntilIdle()
+    const panel = screen.getByTestId('panel')
+    const node = panel.element()
+
+    await screen.rerender(<Panel open={false} />)
+    await global.advance(2)
+    expect(node.getAttribute('data-phase')).toBe('leave')
+    expect(opacity.get()).toBeLessThan(1)
+
+    await screen.rerender(<Panel open />)
+    expect(panel.query()).toBe(node)
+    expect(node.getAttribute('data-phase')).toBe('enter')
+    await global.advanceUntilIdle()
+    expect(opacity.get()).toBe(1)
+
+    await screen.rerender(<Panel open={false} />)
+    await global.advanceUntilIdle()
+    expect(panel.query()).toBeNull()
+  })
+
+  it.each([true, false])(
+    'keeps a returning item mounted while another leaves (update: %s)',
+    async withUpdate => {
+      const entering: number[] = []
+      function List({ items }: { items: number[] }) {
+        const transition = useTransition(items, {
+          from: { n: 0 },
+          enter: (item: number) => ({
+            n: 1,
+            onProps: () => entering.push(item),
+          }),
+          update: withUpdate ? { n: 1 } : undefined,
+          leave: { n: 0 },
+          config: { duration: 240 },
+          exitBeforeEnter: true,
+        })
+        return transition((_, item) => <div data-testid={String(item)} />)
+      }
+
+      const screen = await render(<List items={[1, 2]} />)
+      await global.advanceUntilIdle()
+      const first = screen.getByTestId('1')
+      const node = first.element()
+      entering.length = 0
+
+      await screen.rerender(<List items={[3]} />)
+      await global.advanceByTime(50)
+      await screen.rerender(<List items={[1, 3]} />)
+      expect(first.query()).toBe(node)
+      await global.advanceByTime(16)
+      await screen.rerender(<List items={[1, 3]} />)
+      expect(first.query()).toBe(node)
+      expect(screen.getByTestId('2').query()).toBeTruthy()
+      expect(screen.getByTestId('3').query()).toBeNull()
+      expect(entering).toEqual([1])
+
+      await global.advanceUntilIdle()
+      expect(first.query()).toBe(node)
+      expect(screen.getByTestId('2').query()).toBeNull()
+      expect(screen.getByTestId('3').query()).toBeTruthy()
+      expect(entering).toEqual([1, 3])
+    }
+  )
+
   it('exposes phase === "leave" to the render fn during a normal leave', async () => {
     // Regression test for https://github.com/pmndrs/react-spring/issues/1654
     // The render function receives the transition state `t` as its third
