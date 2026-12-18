@@ -251,6 +251,7 @@ export function useTransition(
   // Generate changes to apply in useEffect.
   const changes = new Map<TransitionState, Change>()
   const exitingTransitions = useRef(new Map<TransitionState, Change>())
+  const exits = new Map<TransitionState, Change>()
 
   const forceChange = useRef(false)
   each(transitions, (t, i) => {
@@ -277,7 +278,12 @@ export function useTransition(
       } else if (!isLeave) {
         to = p.enter
         phase = TransitionPhase.ENTER
-      } else return
+      } else {
+        // Carry over a pending exit only while its key is still absent.
+        const exit = exitingTransitions.current.get(t)
+        if (exit) exits.set(t, exit)
+        return
+      }
     }
 
     // When "to" is a function, it can return (1) an array of "useSpring" props,
@@ -389,7 +395,7 @@ export function useTransition(
      * Make a separate map for the exiting changes and "regular" changes
      */
     if (phase === TransitionPhase.LEAVE && exitBeforeEnter) {
-      exitingTransitions.current.set(t, { phase, springs, payload })
+      exits.set(t, { phase, springs, payload })
     } else {
       changes.set(t, { phase, springs, payload })
     }
@@ -420,26 +426,19 @@ export function useTransition(
     }
   }, [context])
 
+  // Only new items wait. An existing item can return or update during a leave.
   each(changes, (_, t) => {
-    /**
-     * If we have children to exit because exitBeforeEnter is
-     * set to true, we remove the transitions so they go to back
-     * to their initial state.
-     */
-    if (exitingTransitions.current.size) {
-      const ind = transitions.findIndex(state => state.key === t.key)
-      transitions.splice(ind, 1)
+    if (exits.size && t.phase === TransitionPhase.MOUNT) {
+      transitions.splice(transitions.indexOf(t), 1)
+      changes.delete(t)
     }
   })
 
   useIsomorphicLayoutEffect(
     () => {
-      /*
-       * if exitingTransitions.current has a size it means we're exiting before enter
-       * so we want to map through those and fire those first.
-       */
+      exitingTransitions.current = exits
       each(
-        exitingTransitions.current.size ? exitingTransitions.current : changes,
+        exits.size ? new Map([...exits, ...changes]) : changes,
         ({ phase, payload }, t) => {
           const { ctrl } = t
 
@@ -482,7 +481,7 @@ export function useTransition(
   const renderTransitions: TransitionFn = render => (
     <>
       {transitions.map((t, i) => {
-        const change = changes.get(t) || exitingTransitions.current.get(t)
+        const change = changes.get(t) || exits.get(t)
         const { springs } = change || t.ctrl
         // Expose the phase that will be assigned in the upcoming layout
         // effect so the render fn sees `leave` during the leave animation,
