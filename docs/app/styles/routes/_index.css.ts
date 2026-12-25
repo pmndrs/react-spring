@@ -13,11 +13,11 @@ export const mainHeader = style({
 })
 
 export const externalLinkGrid = style({
-  margin: `0 ${vars.space['25']}`,
+  padding: `0 ${vars.space['25']}`,
 
   '@media': {
     [`screen and ${BREAKPOINTS.tabletUp}`]: {
-      margin: `0 ${vars.space['50']}`,
+      padding: `0 ${vars.space['50']}`,
     },
   },
 })
