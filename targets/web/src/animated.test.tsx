@@ -8,7 +8,7 @@ import {
   callFluidObservers,
   getFluidObservers,
 } from '@react-spring/shared'
-import { SpringValue, Animatable } from '@react-spring/core'
+import { SpringValue, Animatable, useSpring } from '@react-spring/core'
 
 import { a } from './index'
 
@@ -387,6 +387,206 @@ describe('animated component lifecycle', () => {
     // Unmounting must detach that observer so the spring can be collected.
     unmount()
     expect(getFluidObservers(opacity)?.size ?? 0).toBe(0)
+  })
+})
+
+describe('animated component re-render', () => {
+  it('updates an attribute that renders its first value again', async () => {
+    let move: (x: number) => void
+    const Test = () => {
+      const [, setCount] = React.useState(0)
+      const [{ x }, api] = useSpring(() => ({ x: 0 }))
+      move = to => {
+        api.start({ x: to })
+        setCount(count => count + 1)
+      }
+      const state = x.to(v => (v !== 0 && x.goal !== 0 ? 'open' : 'closed'))
+      return <a.div data-testid="wrapper" data-state={state} />
+    }
+    const { getByTestId } = await render(<Test />)
+    const wrapper = getByTestId('wrapper').element()
+
+    await React.act(async () => move(100))
+    mockRaf.step({ count: 200 })
+    expect(wrapper.getAttribute('data-state')).toBe('open')
+
+    await React.act(async () => move(0))
+    mockRaf.step({ count: 200 })
+    expect(wrapper.getAttribute('data-state')).toBe('closed')
+  })
+
+  it('applies a value set back to the first one while re-rendering', async () => {
+    const opacity = spring(0)
+    const Test = () => (
+      <a.div data-testid="wrapper" style={{ opacity, color: 'red' }} />
+    )
+    const { getByTestId, rerender } = await render(<Test />)
+    const wrapper = getByTestId('wrapper').element() as HTMLElement
+
+    opacity.set(1)
+    mockRaf.step()
+    expect(wrapper.style.opacity).toBe('1')
+
+    // Styles that are not animated belong to the renderer.
+    wrapper.style.color = 'blue'
+
+    opacity.set(0)
+    await rerender(<Test />)
+    mockRaf.step()
+    expect(wrapper.style.opacity).toBe('0')
+    expect(wrapper.style.color).toBe('blue')
+  })
+
+  it.each([
+    ['a static value', () => 0],
+    ['another spring', () => spring(0)],
+  ])('applies the first value again from %s', async (_, getZero) => {
+    const value = spring(0)
+    const Test = ({ value }: { value: any }) => (
+      <a.div
+        data-testid="wrapper"
+        title={value}
+        className={value}
+        style={{ opacity: value }}
+      >
+        {value}
+      </a.div>
+    )
+    const { getByTestId, rerender } = await render(<Test value={value} />)
+    const wrapper = getByTestId('wrapper').element() as HTMLElement
+    const read = () => [
+      wrapper.title,
+      wrapper.className,
+      wrapper.style.opacity,
+      wrapper.textContent,
+    ]
+
+    value.set(1)
+    mockRaf.step()
+    expect(read()).toEqual(['1', '1', '1', '1'])
+
+    await rerender(<Test value={getZero()} />)
+    expect(read()).toEqual(['0', '0', '0', '0'])
+  })
+
+  it.each([undefined, null])('clears its style when it is %s', async empty => {
+    const opacity = spring(0)
+    const Test = ({ style }: { style: any }) => (
+      <a.div data-testid="wrapper" style={style} />
+    )
+    const { getByTestId, rerender } = await render(<Test style={{ opacity }} />)
+    const wrapper = getByTestId('wrapper').element() as HTMLElement
+
+    opacity.set(1)
+    mockRaf.step()
+    await rerender(<Test style={empty} />)
+    expect(wrapper.style.opacity).toBe('')
+
+    await rerender(<Test style={{ opacity }} />)
+    expect(wrapper.style.opacity).toBe('1')
+  })
+
+  it('replaces animated text with an element', async () => {
+    const text = spring('foo')
+    const Test = ({ children }: { children: any }) => (
+      <a.div data-testid="wrapper">{children}</a.div>
+    )
+    const { getByTestId, rerender } = await render(<Test>{text}</Test>)
+    const wrapper = getByTestId('wrapper').element()
+
+    text.set('bar')
+    mockRaf.step()
+    expect(wrapper.innerHTML).toBe('bar')
+
+    await rerender(
+      <Test>
+        <b>baz</b>
+      </Test>
+    )
+    expect(wrapper.innerHTML).toBe('<b>baz</b>')
+  })
+
+  it('applies a value that changes between render and commit', async () => {
+    const value = spring(0)
+    const Finish = () => {
+      if (value.get() === 1) {
+        value.set(2)
+        mockRaf.step()
+      }
+      return null
+    }
+    const Test = () => (
+      <>
+        <a.div data-testid="wrapper" title={value as any} />
+        <Finish />
+      </>
+    )
+    const { getByTestId, rerender } = await render(<Test />)
+    const wrapper = getByTestId('wrapper').element() as HTMLElement
+
+    value.set(1)
+    mockRaf.step()
+    expect(wrapper.title).toBe('1')
+
+    await rerender(<Test />)
+    mockRaf.step()
+    expect(wrapper.title).toBe('2')
+  })
+
+  it('only sets the scroll position again when its value changed', async () => {
+    const Test = ({ scrollTop }: { scrollTop: any }) => (
+      <a.div
+        data-testid="wrapper"
+        scrollTop={scrollTop}
+        style={{ height: 50, overflow: 'auto' }}
+      >
+        <div style={{ height: 1000 }} />
+      </a.div>
+    )
+    const first = spring(0)
+    const { getByTestId, rerender } = await render(<Test scrollTop={first} />)
+    const wrapper = getByTestId('wrapper').element()
+
+    first.set(100)
+    mockRaf.step()
+    expect(wrapper.scrollTop).toBe(100)
+
+    // The user scrolled after the animation.
+    wrapper.scrollTop = 300
+    await rerender(<Test scrollTop={first} />)
+    expect(wrapper.scrollTop).toBe(300)
+
+    first.set(150)
+    mockRaf.step()
+    const second = spring(20)
+    await rerender(<Test scrollTop={second} />)
+    expect(wrapper.scrollTop).toBe(20)
+
+    wrapper.scrollTop = 300
+    await rerender(<Test scrollTop={second} />)
+    expect(wrapper.scrollTop).toBe(300)
+  })
+
+  it('ignores a wrapped component that no longer renders its element', async () => {
+    const Box = a(
+      forwardRef<HTMLDivElement, { hidden?: boolean; title: string }>(
+        ({ hidden, title }, ref) =>
+          hidden ? null : <div ref={ref} title={title} data-testid="box" />
+      )
+    )
+    const title = spring('foo')
+    const { getByTestId, rerender } = await render(<Box title={title as any} />)
+
+    title.set('bar')
+    mockRaf.step()
+    expect((getByTestId('box').element() as HTMLElement).title).toBe('bar')
+
+    title.set('foo')
+    await rerender(<Box title={title as any} hidden />)
+    expect(getByTestId('box').query()).toBeNull()
+
+    await rerender(<Box title={title as any} />)
+    expect((getByTestId('box').element() as HTMLElement).title).toBe('foo')
   })
 })
 

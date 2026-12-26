@@ -3,6 +3,8 @@ import { forwardRef, useRef, Ref, useCallback, useEffect } from 'react'
 import {
   is,
   each,
+  eachProp,
+  isEqual,
   raf,
   useForceUpdate,
   useOnce,
@@ -12,7 +14,7 @@ import {
   removeFluidObserver,
   useIsomorphicLayoutEffect,
 } from '@react-spring/shared'
-import { ElementType } from '@react-spring/types'
+import { ElementType, Lookup } from '@react-spring/types'
 
 import { AnimatedObject } from './AnimatedObject'
 import { TreeContext } from './context'
@@ -44,6 +46,11 @@ export const withAnimated = (Component: any, host: HostConfig) => {
     )
 
     const [props, deps] = getAnimatedState(givenProps, host)
+    const usedProps = host.getComponentProps(props.getValue())
+
+    // The props of the last commit, and the values written natively since then.
+    const renderedRef = useRef<Lookup>({})
+    const writtenRef = useRef<Lookup | null>(null)
 
     const forceUpdate = useForceUpdate()
 
@@ -55,9 +62,11 @@ export const withAnimated = (Component: any, host: HostConfig) => {
         return
       }
 
-      const didUpdate = instance
-        ? host.applyAnimatedValues(instance, props.getValue(true))
-        : false
+      let didUpdate: boolean | void = false
+      if (instance) {
+        writtenRef.current = props.getValue(true)
+        didUpdate = host.applyAnimatedValues(instance, writtenRef.current)
+      }
 
       // Re-render the component when native updates fail.
       if (didUpdate === false) {
@@ -73,6 +82,22 @@ export const withAnimated = (Component: any, host: HostConfig) => {
 
       // Observe the latest dependencies.
       each(deps, dep => addFluidObserver(dep, observer))
+
+      const instance = instanceRef.current
+      const written = writtenRef.current
+      if (instance && written) {
+        writtenRef.current = null
+        const stale = getStaleValues(
+          written,
+          renderedRef.current,
+          usedProps,
+          props.getValue()
+        )
+        if (stale) {
+          host.applyAnimatedValues(instance, stale)
+        }
+      }
+      renderedRef.current = usedProps
 
       return () => {
         // Stop observing previous dependencies.
@@ -96,7 +121,6 @@ export const withAnimated = (Component: any, host: HostConfig) => {
       }
     })
 
-    const usedProps = host.getComponentProps(props.getValue())
     return <Component {...usedProps} ref={canReceiveRef ? ref : undefined} />
   })
 }
@@ -131,6 +155,39 @@ function getAnimatedState(props: any, host: HostConfig): AnimatedState {
 
   TreeContext.dependencies = null
   return [props, dependencies]
+}
+
+/**
+ * Native updates bypass the renderer. It only compares a prop with the previous
+ * render, so a prop that renders the same value again keeps whatever was written
+ * in between. Find the written props whose instance value is now out of date.
+ */
+function getStaleValues(
+  written: Lookup,
+  previous: Lookup,
+  rendered: Lookup,
+  latest: Lookup
+) {
+  let stale: Lookup | undefined
+  eachProp(written, (value, key) => {
+    let next = latest[key]
+    if (is.obj(value)) {
+      // Compare each key of the `style` prop, which may be nullish by now.
+      next = getStaleValues(
+        value,
+        previous[key] || {},
+        rendered[key] || {},
+        next || {}
+      )
+      if (!next) return
+    } else {
+      const skipped = isEqual(previous[key], rendered[key])
+      if (isEqual(skipped ? value : rendered[key], next)) return
+    }
+    stale = stale || {}
+    stale[key] = next
+  })
+  return stale
 }
 
 function updateRef<T>(ref: Ref<T>, value: T) {
