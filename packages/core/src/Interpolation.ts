@@ -60,7 +60,11 @@ export class Interpolation<
     const nodeType = getAnimatedType(value)
 
     // Assume the computed value never changes type.
-    setAnimated(this, nodeType.create(value))
+    const node = nodeType.create(value)
+    // A new `AnimatedString` would rebuild its value with the string
+    // interpolator, rewriting anything that reads as a color.
+    node.setValue(value)
+    setAnimated(this, node)
   }
 
   advance(_dt?: number) {
