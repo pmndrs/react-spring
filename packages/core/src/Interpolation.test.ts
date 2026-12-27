@@ -31,6 +31,12 @@ describe('Interpolation', () => {
     expect(interp.get()).toBe(10)
   })
 
+  it('keeps a computed string as is before its first change', () => {
+    const source = new SpringValue(5)
+    const interp = to(source, (n: number) => `Order #${1000 + n}`)
+    expect(interp.get()).toBe('Order #1005')
+  })
+
   describe('when multiple inputs change in the same frame', () => {
     it('only computes its value once', async () => {
       const a = new SpringValue({ from: 0, to: 1 })
