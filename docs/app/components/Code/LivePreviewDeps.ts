@@ -10,8 +10,8 @@ export const LIVE_PREVIEW_DEPS = {
   },
   r3f: {
     '@react-spring/three': '*',
-    '@react-three/drei': '^9.36.0',
-    '@react-three/fiber': '^8.8.10',
-    three: '0.145.0',
+    '@react-three/drei': '~10.7.9',
+    '@react-three/fiber': '~9.8.2',
+    three: '0.187.0',
   },
 }
