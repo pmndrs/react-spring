@@ -4,14 +4,8 @@ import { getFluidValue } from './fluids'
 import { createInterpolator } from './createInterpolator'
 import { colorToRgba } from './colorToRgba'
 import * as G from './globals'
-import {
-  cssVariableRegex,
-  colorRegex,
-  unitRegex,
-  numberRegex,
-  rgbaRegex,
-} from './regexs'
-import { variableToRgba } from './variableToRgba'
+import { colorRegex, unitRegex, numberRegex, rgbaRegex } from './regexs'
+import { resolveCssVariables } from './variableToRgba'
 
 // Covers color names (transparent, blue, etc.)
 let namedColorRegex: RegExp
@@ -49,8 +43,7 @@ export const createStringInterpolator = (
 
   // Convert colors to rgba(...)
   const output = config.output.map(value => {
-    return getFluidValue(value)
-      .replace(cssVariableRegex, variableToRgba)
+    return resolveCssVariables(getFluidValue(value))
       .replace(colorRegex, colorToRgba)
       .replace(namedColorRegex, colorToRgba)
   })
