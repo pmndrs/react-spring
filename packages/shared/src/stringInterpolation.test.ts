@@ -73,6 +73,14 @@ it('preserves functions around variables inside a fallback', () => {
   expect(interpolate(0.5)).toBe('translateX(20px) rotate(45deg)')
 })
 
+it('leaves an incomplete CSS variable intact', () => {
+  const interpolate = createStringInterpolator({
+    output: ['var(--x, scale(1)', 'var(--x, scale(3)'],
+  })
+
+  expect(interpolate(0.5)).toBe('var(--x, scale(2)')
+})
+
 it('parses a standalone negative decimal without an integer part', () => {
   const interpolate = createStringInterpolator({
     range: [0, 1],

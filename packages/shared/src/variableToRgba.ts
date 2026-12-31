@@ -1,6 +1,30 @@
 import { isSSR } from './helpers'
 import { cssVariableRegex } from './regexs'
 
+// A var() can contain other functions or sit inside one. Only replace
+// through its matching parenthesis, then look for the next variable.
+export function resolveCssVariables(input: string): string {
+  let result = ''
+  let offset = 0
+  let start = input.indexOf('var(--')
+  while (start !== -1) {
+    let end = start + 4
+    let depth = 1
+    while (depth && end < input.length) {
+      const char = input[end++]
+      if (char === '(') depth++
+      if (char === ')') depth--
+    }
+    if (depth) break
+
+    result +=
+      input.slice(offset, start) + variableToRgba(input.slice(start, end))
+    offset = end
+    start = input.indexOf('var(--', offset)
+  }
+  return result + input.slice(offset)
+}
+
 /**
  * takes a CSS variable and attempts
  * to turn it into a RGBA value
@@ -46,16 +70,8 @@ export const variableToRgba = (input: string): string => {
     } else {
       return input
     }
-  } else if (fallback && cssVariableRegex.test(fallback)) {
-    /**
-     * We have a fallback and it's another CSS variable
-     */
-    return variableToRgba(fallback)
   } else if (fallback) {
-    /**
-     * We have a fallback and it's not a CSS variable
-     */
-    return fallback
+    return resolveCssVariables(fallback)
   }
 
   /**
