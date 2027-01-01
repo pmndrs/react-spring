@@ -43,6 +43,24 @@ function MyComponent() {
 }
 ```
 
+## Snap to pages
+
+Set `scrollSnapType="mandatory"` to settle on a page after scrolling. Use
+`"proximity"` to let the browser snap only when you stop near a page boundary.
+Leave the prop out for free scrolling.
+
+```jsx
+<Parallax pages={3} horizontal scrollSnapType="mandatory">
+  <ParallaxLayer offset={0} speed={0.2}>One</ParallaxLayer>
+  <ParallaxLayer offset={1} speed={0.6}>Two</ParallaxLayer>
+  <ParallaxLayer offset={2} speed={0.4}>Three</ParallaxLayer>
+</Parallax>
+```
+
+The snap points follow the container's axis and page size. Changing a layer's
+`speed` or `offset` leaves those points in place. If the last page is partial,
+the final snap point lines up with the end of the content.
+
 ## Reference
 
 import { TablesConfiguration } from '../components/Tables/TablesConfig'

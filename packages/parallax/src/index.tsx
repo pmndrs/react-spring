@@ -201,6 +201,8 @@ export interface ParallaxProps extends ViewProps {
   config?: ConfigProp
   enabled?: boolean
   horizontal?: boolean
+  /** Use native CSS scroll snapping at page boundaries. Off by default. */
+  scrollSnapType?: 'mandatory' | 'proximity'
   innerStyle?: CSSProperties
   children: React.ReactNode
 }
@@ -214,12 +216,18 @@ export const Parallax = React.memo(
       config = configs.slow,
       enabled = true,
       horizontal = false,
+      scrollSnapType,
       children,
       ...rest
     } = props
 
     const containerRef = useRef<any>(undefined)
     const contentRef = useRef<any>(undefined)
+    const snap =
+      enabled && scrollSnapType
+        ? `${horizontal ? 'x' : 'y'} ${scrollSnapType}`
+        : undefined
+    const snapRef = useRef(snap)
 
     const state: IParallax = useMemoOne(
       () => ({
@@ -242,8 +250,9 @@ export const Parallax = React.memo(
 
     useEffect(() => {
       state.config = config
+      snapRef.current = snap
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [config])
+    }, [config, snap])
 
     React.useImperativeHandle(ref, () => state)
 
@@ -279,12 +288,19 @@ export const Parallax = React.memo(
 
       state.offset = offset
 
+      // Otherwise the browser snaps every intermediate spring frame.
+      if (snapRef.current) container.style.scrollSnapType = 'none'
       state.controller.set({ scroll: state.current })
       state.controller.stop().start({
         scroll: offset * state.space,
         config,
         onChange({ value: { scroll } }: any) {
           container[scrollType] = scroll
+        },
+        onResolve() {
+          if (state.controller.idle && snapRef.current) {
+            container.style.scrollSnapType = snapRef.current
+          }
         },
       })
     }
@@ -345,8 +361,29 @@ export const Parallax = React.memo(
           msTransform: START_TRANSLATE,
           transform: START_TRANSLATE_3D,
           ...rest.style,
+          ...(snap && {
+            scrollSnapType: state.controller.idle ? snap : 'none',
+          }),
         }}
       >
+        {/* Moving layers need stationary snap targets outside the clipped wrapper. */}
+        {snap &&
+          pages > 1 &&
+          Array.from({ length: Math.ceil(pages) }, (_, index) => (
+            <div
+              key={index}
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                pointerEvents: 'none',
+                width: '100%',
+                height: '100%',
+                [horizontal ? 'left' : 'top']:
+                  `${Math.min(index, pages - 1) * 100}%`,
+                scrollSnapAlign: 'start',
+              }}
+            />
+          ))}
         {ready && (
           <a.div
             ref={contentRef}

@@ -1177,6 +1177,7 @@ export const PARALLAX_CONFIG_DATA: CellData[][] = [
   ],
   ['enabled', 'boolean', 'true'],
   ['horizontal', 'boolean', 'false'],
+  ['scrollSnapType', "'mandatory' | 'proximity'", null],
   ['innerStyle', 'CSSProperties', null],
 ]
 

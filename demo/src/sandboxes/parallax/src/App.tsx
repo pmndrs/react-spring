@@ -43,6 +43,7 @@ export default function App() {
         ref={parallax}
         pages={3}
         horizontal
+        scrollSnapType="mandatory"
       >
         <Page offset={0} gradient="pink" onClick={() => scroll(1)} />
         <Page offset={1} gradient="teal" onClick={() => scroll(2)} />

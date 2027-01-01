@@ -41,6 +41,10 @@ const Example = () => {
 | horizontal? | boolean       | Whether or not the container scrolls horizontally. Defaults to `false`.                                  |
 | innerStyle? | CSSProperties | CSS object to style the inner `Parallax` wrapper (not the scrollable container)                          |
 
+Set `scrollSnapType="mandatory"` on `Parallax` to snap to each page, or
+`scrollSnapType="proximity"` to snap near page boundaries. Snapping follows
+the container's scroll direction and is off by default.
+
 ### `ref` Properties
 
 `Parallax` also has a few useful properties that you can access using a `ref`:
